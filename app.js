@@ -131,6 +131,7 @@ function viewToday() {
   body += p.routine
     ? `<div class="plan-meta"><span class="pill accent">${esc(p.templateName)}</span><span class="pill">${pre.restSec}s rest</span></div>`
     : `<div class="plan-meta"><span class="pill accent">${esc(p.templateName)}</span><span class="pill">${esc(pre.label)}</span><span class="pill">${pre.repLow}–${pre.repHigh} reps</span><span class="pill">${pre.restSec}s rest</span></div>`;
+  if (gym.notes && gym.notes.trim()) body += `<details class="card gnotes"><summary>Gym notes</summary><div class="gnotes-b">${esc(gym.notes)}</div></details>`;
   body += `<div id="covSlot">${renderCoverage()}</div>`;
   body += p.blocks.map(renderBlock).join('');
   body += `<button class="primary big" data-action="finish">Finish &amp; save workout</button>`;
@@ -348,6 +349,7 @@ function renderGymEditor(g) {
   const avoids = new Set(App.profile.avoid || []);
   const all = allExercises();
   let html = '<div class="editor">';
+  html += `<div class="grp-title">Notes</div><textarea class="gnotes-in" data-change="gnotes" rows="6" placeholder="Free notes for this gym (shown on Today)">${esc(g.notes || '')}</textarea>`;
   if (g.routine && g.routine.length) html += `<label class="chk big"><input type="checkbox" data-change="useroutine" ${g.useRoutine !== false ? 'checked' : ''}> Use my saved routine on Today <span class="muted small">(${g.routine.length} exercises)</span></label>`;
   Object.keys(PATTERNS).forEach((pat) => {
     const list = all.filter((e) => e.pattern === pat);
@@ -658,6 +660,7 @@ function onChange(e) {
   if (ds.change === 'today-gym') { App.currentGymId = e.target.value; DB.setMeta('currentGymId', App.currentGymId); App.log = {}; App.plan = null; generatePlan(); render(); }
   else if (ds.change === 'avail') toggleAvail(ds.id, e.target.checked);
   else if (ds.change === 'useroutine') { const g = gymById(App.editingGymId); if (g) { g.useRoutine = e.target.checked; saveGym(g); if (g.id === App.currentGymId) { App.log = {}; generatePlan(); } render(); } }
+  else if (ds.change === 'gnotes') { const g = gymById(App.editingGymId); if (g) { g.notes = e.target.value; saveGym(g); } }
   else if (ds.change === 'mnum') setMachineNumber(ds.id, e.target.value);
   else if (ds.change === 'profile') { setProfileField(ds.field, e.target); render(); }
   else if (ds.change === 'draft') { if (App.photoDraft && App.photoDraft.result) App.photoDraft.result[ds.field] = e.target.value; }

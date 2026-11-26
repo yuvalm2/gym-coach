@@ -233,3 +233,4 @@ body.modal-open { overflow: hidden; }
 .badge.station { background: var(--accent, #3b82f6); color: #fff; }
 .ex-target { font-size: .85rem; font-weight: 600; margin: 2px 0; }
 .howto { margin: 6px 0; font-size: .9rem; } .howto summary { cursor: pointer; color: var(--accent, #3b82f6); } .howto-b p { margin: 6px 0; }
+.gnotes summary { cursor: pointer; font-weight: 600; } .gnotes-b { white-space: pre-wrap; margin-top: 8px; font-size: .9rem; } .gnotes-in { width: 100%; box-sizing: border-box; }

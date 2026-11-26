@@ -20,6 +20,25 @@
       { exerciseId: 'arnold-press', sets: 3, reps: 10, weight: 8, note: 'per hand' },
       { exerciseId: 'ab-crunch-machine', sets: 3, reps: 12, weight: null, note: 'weight not set yet' }
     ]
+  }, {
+    id: 'space-routine-v2',
+    match: (g) => /^space\s+yigal\s+alon$/i.test(String(g.name || '').trim()),
+    add: ['seated-leg-curl', 'seated-row'],
+    numbers: {},
+    routineInsert: [
+      { after: 'leg-press', item: { exerciseId: 'seated-leg-curl', sets: 3, reps: 12, weight: null, note: 'start light — find a weight where the last 2 reps are hard' } },
+      { after: 'lat-pulldown', item: { exerciseId: 'seated-row', sets: 3, reps: 12, weight: null, note: 'start light — balances the bench and lat pulldown' } }
+    ],
+    notes: [
+      'Trainer notes',
+      '• Progression: when you finish every rep of all 3 sets with good form, add the smallest step next time (~2.5 kg on leg press / lat pulldown, a 1 kg plate per side on the bench). If you miss reps, keep the weight.',
+      '• Effort: pick a weight where the last 2 reps of each set are hard but your form stays clean.',
+      '• Bench press: training alone — set the safety pins just above chest height (or ask for a spot). If unsure, use the machine chest press instead.',
+      '• Lat pulldown: two towers (66 and 63) — note which one you use so the weight is comparable.',
+      '• Order: leg press → leg curl → bench → lat pulldown → row → Arnold press → abs. Rest 60–90 s between sets.',
+      '• Finish with 10–15 min incline walking or the bike if conditioning is a goal.',
+      '• Ab crunch weight and the bench bar weight (assumed 20 kg) are still to confirm.'
+    ].join('\n')
   }];
 
   // Returns the gyms that changed (caller saves them).
@@ -34,6 +53,14 @@
         g.machineIds = Array.from(ids);
         g.machineNumbers = Object.assign({}, s.numbers, g.machineNumbers || {});
         Object.keys(s.fixNumbers || {}).forEach((id) => { if (g.machineNumbers[id] === s.fixNumbers[id][0]) g.machineNumbers[id] = s.fixNumbers[id][1]; });
+        if (s.routineInsert && g.routine) {
+          s.routineInsert.forEach((ins) => {
+            if (g.routine.some((r) => r.exerciseId === ins.item.exerciseId)) return;
+            const at = g.routine.findIndex((r) => r.exerciseId === ins.after);
+            g.routine.splice(at < 0 ? g.routine.length : at + 1, 0, Object.assign({}, ins.item));
+          });
+        }
+        if (s.notes) g.notes = g.notes ? g.notes + '\n\n' + s.notes : s.notes;
         if (s.routine && !(g.routine && g.routine.length)) g.routine = s.routine.map((r) => Object.assign({}, r));
         g.seeds = done.concat(s.id);
         if (!changed.includes(g)) changed.push(g);
