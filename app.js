@@ -45,11 +45,27 @@ function generatePlan() {
   const gym = currentGym();
   if (!gym) { App.plan = null; return; }
   const recent = App.sessions.filter((s) => s.gymId === gym.id).sort((a, b) => b.date.localeCompare(a.date));
-  App.plan = Engine.generateSession(App.profile, gym, allExercises(), recent);
+  App.plan = (gym.routine && gym.routine.length && gym.useRoutine !== false) ? routinePlan(gym) : Engine.generateSession(App.profile, gym, allExercises(), recent);
   App.plan.items.forEach((it, i) => {
     it._i = i;
     if (it.exercise) { it.options = [it.exercise.id].concat(it.alternatives || []); it.optIndex = 0; }
   });
+}
+
+// The user's fixed routine for a gym: same item shape as the generated plan, plus a `target`.
+function routinePlan(gym) {
+  const base = Engine.GOAL_PRESETS[App.profile.goal] || Engine.GOAL_PRESETS.weight_loss;
+  const items = [];
+  gym.routine.forEach((r) => {
+    const ex = exById(r.exerciseId);
+    if (!ex) return;
+    items.push({ pattern: ex.pattern, exercise: ex, cues: Engine.evaluateExercise(ex, App.profile).cues, isNew: false,
+      sets: r.sets || 3, repLow: r.reps, repHigh: r.reps, restSec: base.restSec, alternatives: [],
+      target: { reps: r.reps, weight: r.weight, note: r.note || '' } });
+  });
+  return { templateName: 'My routine', dayIndex: 0, cycleIndex: App.profile.cycleIndex || 0, goal: App.profile.goal, routine: true,
+    preset: Object.assign({}, base, { label: 'Saved routine' }), items,
+    blocks: items.map((it, i) => ({ type: 'single', label: String(i + 1), items: [it] })) };
 }
 
 function swap(idx) {
@@ -112,7 +128,9 @@ function viewToday() {
   const p = App.plan;
   if (!p) { body += infoCard('Couldn’t build a session for this gym.'); return section('Today', body); }
   const pre = p.preset;
-  body += `<div class="plan-meta"><span class="pill accent">${esc(p.templateName)}</span><span class="pill">${esc(pre.label)}</span><span class="pill">${pre.repLow}–${pre.repHigh} reps</span><span class="pill">${pre.restSec}s rest</span></div>`;
+  body += p.routine
+    ? `<div class="plan-meta"><span class="pill accent">${esc(p.templateName)}</span><span class="pill">${pre.restSec}s rest</span></div>`
+    : `<div class="plan-meta"><span class="pill accent">${esc(p.templateName)}</span><span class="pill">${esc(pre.label)}</span><span class="pill">${pre.repLow}–${pre.repHigh} reps</span><span class="pill">${pre.restSec}s rest</span></div>`;
   body += `<div id="covSlot">${renderCoverage()}</div>`;
   body += p.blocks.map(renderBlock).join('');
   body += `<button class="primary big" data-action="finish">Finish &amp; save workout</button>`;
@@ -141,8 +159,8 @@ function renderItem(it) {
     for (let i = 0; i < it.sets; i++) {
       const l = (App.log[ex.id] && App.log[ex.id][i]) || {};
       rows += `<div class="setrow"><span class="setlabel">Set ${i + 1}</span>`
-        + `<input class="num" type="number" inputmode="decimal" placeholder="kg" data-field="weight" data-ex="${ex.id}" data-set="${i}" value="${l.weight != null ? l.weight : ''}">`
-        + `<input class="num" type="number" inputmode="numeric" placeholder="${it.repLow}–${it.repHigh}" data-field="reps" data-ex="${ex.id}" data-set="${i}" value="${l.reps != null ? l.reps : ''}"></div>`;
+        + `<input class="num" type="number" inputmode="decimal" placeholder="${it.target && it.target.weight != null ? it.target.weight : 'kg'}" data-field="weight" data-ex="${ex.id}" data-set="${i}" value="${l.weight != null ? l.weight : ''}">`
+        + `<input class="num" type="number" inputmode="numeric" placeholder="${it.repLow === it.repHigh ? it.repLow : it.repLow + '–' + it.repHigh}" data-field="reps" data-ex="${ex.id}" data-set="${i}" value="${l.reps != null ? l.reps : ''}"></div>`;
     }
     logUI = rows;
   }
@@ -150,6 +168,7 @@ function renderItem(it) {
     <div class="ex-top">
       <button class="ex-art" data-action="ex-sheet" data-ex="${ex.id}" aria-label="Details for ${esc(ex.name)}">${Art.machineArt(ex)}</button>
       <div class="ex-main"><div class="ex-name">${esc(ex.name)} ${newBadge}${stationBadge(ex.id)}</div>
+      ${it.target ? `<div class="ex-target">Target: ${it.sets}×${it.target.reps}${it.target.weight != null ? ' @ ' + it.target.weight + ' kg' : ''}${it.target.note ? ' <span class="muted">· ' + esc(it.target.note) + '</span>' : ''}</div>` : ''}
       <div class="ex-sub">${muscleTags(ex.primary)}${ex.secondary && ex.secondary.length ? `<span class="muted"> · </span>${muscleTags(ex.secondary, true)}` : ''}</div></div>
       <div class="ex-actions"><button class="mini" data-action="ex-sheet" data-ex="${ex.id}">ⓘ&nbsp;Guide</button><span class="type-badge">${esc(ex.type)}</span>${swapBtn}</div>
     </div>${cues}<div class="sets">${logUI}</div></div>`;
@@ -329,6 +348,7 @@ function renderGymEditor(g) {
   const avoids = new Set(App.profile.avoid || []);
   const all = allExercises();
   let html = '<div class="editor">';
+  if (g.routine && g.routine.length) html += `<label class="chk big"><input type="checkbox" data-change="useroutine" ${g.useRoutine !== false ? 'checked' : ''}> Use my saved routine on Today <span class="muted small">(${g.routine.length} exercises)</span></label>`;
   Object.keys(PATTERNS).forEach((pat) => {
     const list = all.filter((e) => e.pattern === pat);
     if (!list.length) return;
@@ -633,6 +653,7 @@ function onChange(e) {
   const ds = e.target.dataset;
   if (ds.change === 'today-gym') { App.currentGymId = e.target.value; DB.setMeta('currentGymId', App.currentGymId); App.log = {}; App.plan = null; generatePlan(); render(); }
   else if (ds.change === 'avail') toggleAvail(ds.id, e.target.checked);
+  else if (ds.change === 'useroutine') { const g = gymById(App.editingGymId); if (g) { g.useRoutine = e.target.checked; saveGym(g); if (g.id === App.currentGymId) { App.log = {}; generatePlan(); } render(); } }
   else if (ds.change === 'mnum') setMachineNumber(ds.id, e.target.value);
   else if (ds.change === 'profile') { setProfileField(ds.field, e.target); render(); }
   else if (ds.change === 'draft') { if (App.photoDraft && App.photoDraft.result) App.photoDraft.result[ds.field] = e.target.value; }

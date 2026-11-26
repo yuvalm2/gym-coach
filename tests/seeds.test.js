@@ -9,7 +9,7 @@ test('space seed applies once, only to that gym, and keeps existing data', () =>
   const changed = Seeds.applySeeds([space, other]);
   assert.deepStrictEqual(changed, [space]);
   assert.strictEqual(space.machineNumbers['leg-press'], '5');
-  assert.strictEqual(space.machineNumbers['lat-pulldown'], '66');
+  assert.strictEqual(space.machineNumbers['lat-pulldown'], '66 / 63');
   assert.ok(space.machineIds.includes('hack-squat'));
   assert.deepStrictEqual(other, { id: 'b', name: 'Other gym', machineIds: ['leg-press'] });
   assert.strictEqual(Seeds.applySeeds([space]).length, 0);
@@ -18,4 +18,13 @@ test('space seed applies once, only to that gym, and keeps existing data', () =>
 test('every seeded machine id exists in the library', () => {
   const ids = new Set(LIBRARY.map((e) => e.id));
   Seeds._SEEDS.forEach((s) => s.add.concat(Object.keys(s.numbers)).forEach((id) => assert.ok(ids.has(id), id)));
+});
+
+test('routine seed gives the Space gym its saved routine and widens the lat number', () => {
+  const g = { id: 'a', name: 'Space yigal alon', machineIds: [], machineNumbers: { 'lat-pulldown': '66' }, seeds: ['space-v1'] };
+  Seeds.applySeeds([g]);
+  assert.strictEqual(g.routine.length, 5);
+  assert.strictEqual(g.machineNumbers['lat-pulldown'], '66 / 63');
+  const ids = new Set(LIBRARY.map((e) => e.id));
+  g.routine.forEach((r) => assert.ok(ids.has(r.exerciseId), r.exerciseId));
 });

@@ -231,3 +231,4 @@ body.modal-open { overflow: hidden; }
 
 .mnum { width: 3.4em; padding: 3px 6px; text-align: center; }
 .badge.station { background: var(--accent, #3b82f6); color: #fff; }
+.ex-target { font-size: .85rem; font-weight: 600; margin: 2px 0; }
