@@ -1,10 +1,20 @@
 rules_version = '2';
-// Gym Coach cloud sync: each signed-in Google account can only read and write its own subtree.
-// Paste into Firebase console → Firestore Database → Rules → Publish.
+// Gym Coach cloud sync. A signed-in Google account may read/write only its own subtree,
+// and only if its email is on the allowlist. To let someone else in, add their Google
+// email to allowedEmails() and publish (Firebase console → Firestore → Rules).
 service cloud.firestore {
   match /databases/{database}/documents {
+    function allowedEmails() {
+      return ['yuvalm2@gmail.com'];
+    }
+    function isAllowedOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in allowedEmails();
+    }
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if isAllowedOwner(uid);
     }
   }
 }

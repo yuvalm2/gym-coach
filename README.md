@@ -64,13 +64,15 @@ One-time setup (Firebase **Spark** = free plan):
 2. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
 3. **Authentication → Settings → Authorized domains → Add** `yuvalm2.github.io`
    (`localhost` is there by default).
-4. **Build → Firestore Database → Create database** (production mode, nearest location) →
+4. **Build → Firestore Database → Create database** (Standard edition, production mode, nearest location) →
    **Rules** tab → paste [firestore.rules](firestore.rules) → **Publish**.
 5. **Project settings → Your apps → Web (`</>`)** → register → copy the `firebaseConfig`
    object into [firebase-config.js](firebase-config.js) → `git push`.
 
-The config values are not secrets; access is enforced by the rules (each Google account can
-only read and write its own data).
+The config values are not secrets; access is enforced by the rules: only Google accounts on
+the `allowedEmails()` list can sync, each limited to its own data. To let someone else in, add
+their email there and publish the rules. Anyone else who signs in gets a "Sync error" and stays
+local-only.
 
 ## Screens
 
