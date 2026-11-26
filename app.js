@@ -171,7 +171,7 @@ function renderItem(it) {
       ${it.target ? `<div class="ex-target">Target: ${it.sets}×${it.target.reps}${it.target.weight != null ? ' @ ' + it.target.weight + ' kg' : ''}${it.target.note ? ' <span class="muted">· ' + esc(it.target.note) + '</span>' : ''}</div>` : ''}
       <div class="ex-sub">${muscleTags(ex.primary)}${ex.secondary && ex.secondary.length ? `<span class="muted"> · </span>${muscleTags(ex.secondary, true)}` : ''}</div></div>
       <div class="ex-actions"><button class="mini" data-action="ex-sheet" data-ex="${ex.id}">ⓘ&nbsp;Guide</button><span class="type-badge">${esc(ex.type)}</span>${swapBtn}</div>
-    </div>${cues}<div class="sets">${logUI}</div></div>`;
+    </div>${cues}${howTo(ex)}<div class="sets">${logUI}</div></div>`;
 }
 
 // ---------- session muscle coverage ----------
@@ -537,6 +537,10 @@ function deleteGym(id) {
   if (App.currentGymId === id) { App.currentGymId = App.gyms[0] ? App.gyms[0].id : null; DB.setMeta('currentGymId', App.currentGymId); }
   if (App.editingGymId === id) App.editingGymId = null;
   App.plan = null; render();
+}
+function howTo(ex) {
+  const g = Guide.forExercise(ex); if (!g) return '';
+  return `<details class="howto"><summary>How to &amp; precautions</summary><div class="howto-b"><p><b>How:</b> ${esc(g.use)}</p><p><b>Get more from it:</b> ${esc(g.efficient)}</p><p><b>⚠ Safety:</b> ${esc(g.safe)}</p></div></details>`;
 }
 function stationBadge(id) {
   const g = currentGym(); const n = g && g.machineNumbers && g.machineNumbers[id];
