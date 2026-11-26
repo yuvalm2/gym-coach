@@ -220,3 +220,11 @@ body.modal-open { overflow: hidden; }
   .sheet-overlay { align-items: center; padding: 20px; }
   .sheet-card { border-radius: 18px; }
 }
+
+/* cloud sync status */
+.row.gymsel select { flex: 1; min-width: 0; }
+.spill { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--pill); color: var(--muted); }
+.spill.ok { background: rgba(34,197,94,.15); color: #7ee2a8; }
+.spill.wait { background: #3a2f12; color: #f2c46b; }
+.spill.err { background: rgba(239,68,68,.16); color: #fca5a5; }
+.err-t { color: #fca5a5; }

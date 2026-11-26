@@ -3,13 +3,15 @@
 // timeout) falling back to cache for every same-origin GET. So code/library
 // changes show up on the next online load — no stale-app-forever — while a
 // dead-zone gym still gets the cached app after at most the timeout.
-const CACHE = 'gym-coach-v4';
+const CACHE = 'gym-coach-v5';
 const NETWORK_TIMEOUT_MS = 3000;
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './firebase-config.js',
   './db.js',
+  './sync.js',
   './library.js',
   './engine.js',
   './identify.js',
@@ -49,6 +51,7 @@ function fetchWithTimeout(req) {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  // Cross-origin traffic (Firebase SDK, Google sign-in, Firestore streams) is never intercepted.
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
   e.respondWith(
     fetchWithTimeout(req)

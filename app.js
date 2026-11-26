@@ -101,9 +101,13 @@ function emptyState(title, text, btn, action) {
 
 function viewToday() {
   const gym = currentGym();
-  if (!App.gyms.length) return section('Today', emptyState('No gyms yet', 'Add a gym and tick the machines it has — then I’ll build your session.', 'Set up a gym', 'go-gyms'));
+  if (!App.gyms.length) {
+    const s = Sync.state();
+    if (Sync.configured() && !s.user) return section('Today', emptyState('No gyms yet', 'Already set up on another device? Sign in under Profile to bring your gyms and history here. Otherwise add a gym and tick its machines.', 'Sign in / set up', 'go-profile'));
+    return section('Today', emptyState('No gyms yet', 'Add a gym and tick the machines it has — then I’ll build your session.', 'Set up a gym', 'go-gyms'));
+  }
   const opts = App.gyms.map((g) => `<option value="${g.id}" ${g.id === gym.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
-  let body = `<div class="row gymsel"><label>Gym</label><select data-change="today-gym">${opts}</select></div>`;
+  let body = `<div class="row gymsel"><label>Gym</label><select data-change="today-gym">${opts}</select><span id="syncPill">${syncPill()}</span></div>`;
   if (!gym.machineIds || !gym.machineIds.length) { body += infoCard('No machines marked at this gym yet. Open <b>Gyms</b> → edit, and tick what’s available.'); return section('Today', body); }
   const p = App.plan;
   if (!p) { body += infoCard('Couldn’t build a session for this gym.'); return section('Today', body); }
@@ -487,9 +491,10 @@ function viewProfile() {
         ? `<div class="row"><span class="pill accent">Key saved on this device ✓</span><button class="mini danger" data-action="remove-ai-key">Remove</button></div>`
         : `<div class="row"><input id="aiKey" type="password" placeholder="sk-ant-…" autocomplete="off"><button class="mini" data-action="save-ai-key">Save</button></div>`}
     </div>
+    ${syncCard()}
     <div class="card">
       <div class="grp-title">Your data</div>
-      <p class="muted">Everything stays on this device. Export a backup, or import one to move to another phone.</p>
+      <p class="muted">${Sync.state().user ? 'Gyms, history and settings sync to your Google account; photos and your API key stay on this device. You can still export a JSON backup.' : 'Everything stays on this device. Export a backup, or import one to move to another phone.'}</p>
       <div class="row"><button class="mini" data-action="export">Export backup</button>
       <label class="mini filebtn">Import<input type="file" accept="application/json" id="importFile" hidden></label></div>
     </div>`;
@@ -590,6 +595,9 @@ const handlers = {
     await DB.setMeta('anthropicKey', k);
     App.aiKeySet = true; render(); toast('API key saved on this device');
   },
+  'sync-signin': () => Sync.signIn(),
+  'sync-signout': async () => { await Sync.signOut(); toast('Signed out — your data stays on this device'); },
+  'sync-now': () => Sync.syncNow(),
   'remove-ai-key': async () => {
     await DB.delete('meta', 'anthropicKey');
     App.aiKeySet = false; render(); toast('API key removed');
@@ -630,8 +638,68 @@ function onInput(e) {
   }
 }
 
+// ---------- cloud sync UI ----------
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+function syncLabel(s) {
+  switch (s.status) {
+    case 'synced': return { cls: 'ok', text: 'Synced' };
+    case 'pending': return { cls: 'wait', text: `Uploading ${s.pending}…` };
+    case 'offline': return { cls: 'wait', text: s.pending ? `Offline · ${s.pending} waiting` : 'Offline' };
+    case 'error': return { cls: 'err', text: 'Sync error' };
+    default: return { cls: 'wait', text: 'Syncing…' };
+  }
+}
+function syncPill() {
+  if (typeof Sync === 'undefined' || !Sync.configured()) return '';
+  const s = Sync.state();
+  if (!s.user) return '';
+  const l = syncLabel(s);
+  return `<button class="spill ${l.cls}" data-action="go-profile" aria-label="Cloud sync: ${esc(l.text)}">☁ ${esc(l.text)}</button>`;
+}
+function syncCard() {
+  if (typeof Sync === 'undefined' || !Sync.configured()) return '';
+  const s = Sync.state();
+  let body;
+  if (s.status === 'loading') body = '<p class="muted">Loading sync…</p>';
+  else if (!s.user) {
+    body = `<p class="muted">Sign in to keep your gyms, workout history and settings in sync across devices. Exercise photos, your API key and unsaved sets stay on this device.</p>`
+      + (s.status === 'offline' ? '<p class="muted small">You’re offline — sign-in needs a connection.</p>' : '')
+      + `<button class="primary" data-action="sync-signin">Sign in with Google</button>`;
+  } else {
+    const l = syncLabel(s);
+    body = `<div class="row"><span class="spill ${l.cls}">☁ ${esc(l.text)}</span>${s.lastSync ? `<span class="muted small">last sync ${esc(fmtTime(s.lastSync))}</span>` : ''}</div>`
+      + `<p class="muted">${esc(s.user.email)}</p>`
+      + `<p class="muted small">${App.gyms.length} gyms · ${App.sessions.length} sessions · ${App.customExercises.length} custom machines</p>`
+      + (s.status === 'offline' ? '<p class="muted small">Changes are saved on this device and upload when you’re back online.</p>' : '')
+      + (s.status === 'error' ? `<p class="small err-t">${esc(s.error || 'Unknown error')} — tap Sync now to retry.</p>` : '')
+      + `<div class="row"><button class="mini" data-action="sync-now">Sync now</button><button class="mini danger" data-action="sync-signout">Sign out</button></div>`;
+  }
+  return `<div class="card"><div class="grp-title">Cloud sync</div>${body}</div>`;
+}
+// Don't re-render under the user's thumb: if they're typing in a field, wait until they leave it.
+function isTyping() {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#app').contains(a));
+}
+function safeRender() { if (isTyping()) App._pendingRender = true; else render(); }
+function onSyncStatus() {
+  const pill = $('#syncPill'); if (pill) pill.innerHTML = syncPill();
+  if (App.view === 'profile') safeRender();
+}
+// Remote changes landed in IndexedDB: refresh state WITHOUT touching the in-progress plan/log.
+async function reloadFromSync() {
+  App.profile = Object.assign({}, DEFAULT_PROFILE, await DB.getMeta('profile', {}));
+  App.gyms = await DB.getAll('gyms');
+  App.sessions = await DB.getAll('sessions');
+  App.customExercises = await DB.getAll('exercises');
+  if (!gymById(App.currentGymId)) { App.currentGymId = App.gyms[0] ? App.gyms[0].id : null; App.plan = null; App.log = {}; }
+  if (App.view !== 'today') App.plan = null;
+  safeRender();
+}
+
 // ---------- render ----------
 function render() {
+  App._pendingRender = false;
   closeMusclePopover();   // anchors are about to be replaced
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === App.view));
   const c = $('#app');
@@ -672,7 +740,13 @@ function setup() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMusclePopover(); closeSheet(); } });
   window.addEventListener('scroll', closeMusclePopover, true);
   window.addEventListener('resize', closeMusclePopover);
+  app.addEventListener('focusout', () => setTimeout(() => { if (App._pendingRender && !isTyping()) render(); }, 0));
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
-document.addEventListener('DOMContentLoaded', () => { setup(); init(); });
+document.addEventListener('DOMContentLoaded', async () => {
+  setup();
+  await init();
+  // Optional cloud sync — inert without firebase-config.js; failures leave the app local-only.
+  Sync.start({ onStatus: onSyncStatus, onRemoteChange: reloadFromSync, toast }).catch((e) => console.warn('[sync] start failed', e));
+});

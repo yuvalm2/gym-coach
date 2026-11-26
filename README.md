@@ -36,10 +36,41 @@ no install prompt. On the HTTPS URL above:
 - **iOS Safari**: share sheet → *Add to Home Screen*.
 
 Workout data lives in IndexedDB **per origin** — settle on the long-term URL before logging
-history, or move it later with Profile → Export/Import.
+history, or move it later with Profile → Export/Import (or turn on Cloud sync, below).
 
 Updates: the service worker is network-first, so any deployed change is picked up on the next
 online launch; offline it falls back to the cached app (worst case after a 3 s timeout).
+
+## Cloud sync (optional)
+
+Sign in with Google (Profile → **Cloud sync**) to keep gyms, workout history, custom machines
+and settings in sync across phones and computers. It's off until `firebase-config.js` holds a
+Firebase web config; without it the app is purely local, exactly as before.
+
+How it works ([sync.js](sync.js)):
+- **IndexedDB stays primary** — the app opens and logs fully offline; Firestore is a per-user
+  mirror at `users/{uid}/…`. The Firebase SDK is loaded on demand from gstatic, only when configured.
+- Every synced record carries `updatedAt`; merging is **last-write-wins per record**, deletes are
+  tombstones. On each start a full two-way reconcile runs against the server snapshot (offline
+  cache snapshots are ignored, so an offline start can't overwrite newer cloud data); after that,
+  changes flow live both ways. The workout-rotation counter never goes backwards on merge.
+- **Stays on the device:** exercise photos, the Anthropic API key, the current gym, and unsaved
+  in-progress sets (only *Finish & save* creates a synced session).
+- Status: a ☁ tag next to the gym picker (Synced / Offline · N waiting / Sync error) and the
+  Profile card (account, last sync, counts, Sync now, Sign out).
+
+One-time setup (Firebase **Spark** = free plan):
+1. <https://console.firebase.google.com> → **Add project**.
+2. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
+3. **Authentication → Settings → Authorized domains → Add** `yuvalm2.github.io`
+   (`localhost` is there by default).
+4. **Build → Firestore Database → Create database** (production mode, nearest location) →
+   **Rules** tab → paste [firestore.rules](firestore.rules) → **Publish**.
+5. **Project settings → Your apps → Web (`</>`)** → register → copy the `firebaseConfig`
+   object into [firebase-config.js](firebase-config.js) → `git push`.
+
+The config values are not secrets; access is enforced by the rules (each Google account can
+only read and write its own data).
 
 ## Screens
 
@@ -58,7 +89,10 @@ The app ships tuned for cautious machine-based training: weight loss / condition
 |------|------|
 | `index.html` | App shell + bottom nav |
 | `styles.css` | Mobile-first dark theme |
-| `db.js` | IndexedDB wrapper (meta / gyms / sessions / exercises) |
+| `db.js` | IndexedDB wrapper (meta / gyms / sessions / exercises); `updatedAt` stamps + tombstones for sync |
+| `sync.js` | Optional cloud sync — Google sign-in + Firestore mirror, last-write-wins reconcile |
+| `firebase-config.js` | Firebase web config (`null` = sync off) |
+| `firestore.rules` | Firestore security rules (per-user access) |
 | `library.js` | Built-in tagged exercise catalog (`MUSCLES`, `PATTERNS`, `LIBRARY`) |
 | `engine.js` | Goal presets, day templates, session generator |
 | `identify.js` | Photo → machine ID via the Claude API (`claude-opus-4-8`, strict-JSON output; SDK loaded on demand from jsDelivr) |
@@ -81,10 +115,12 @@ They cover day-template selection and fallback, joint-care/complexity filtering,
 machine rotation (never-used beats recently-used), gym availability, and
 superset block building. A second suite ([tests/content.test.js](tests/content.test.js))
 guards the content: every machine has a line icon, a detailed illustration and a
-per-exercise guide, and every muscle has a body-map region. CI runs them on every
+per-exercise guide, and every muscle has a body-map region. A third
+([tests/sync.test.js](tests/sync.test.js)) covers the sync merge rules (last-write-wins,
+tombstones, device-only fields, rotation counter). CI runs them on every
 push/PR via [.github/workflows/tests.yml](.github/workflows/tests.yml).
 
 ## Roadmap
 
 - Progress charts; rest timer; weekly volume per muscle.
-- Optional cloud sync.
+- Sync photos (needs blob storage) and the in-progress workout.
