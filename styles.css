@@ -234,3 +234,11 @@ body.modal-open { overflow: hidden; }
 .ex-target { font-size: .85rem; font-weight: 600; margin: 2px 0; }
 .howto { margin: 6px 0; font-size: .9rem; } .howto summary { cursor: pointer; color: var(--accent, #3b82f6); } .howto-b p { margin: 6px 0; }
 .gnotes summary { cursor: pointer; font-weight: 600; } .gnotes-b { white-space: pre-wrap; margin-top: 8px; font-size: .9rem; } .gnotes-in { width: 100%; box-sizing: border-box; }
+
+.setrow { align-items: center; }
+.tick { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #3a4150; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.tick.on { background: #22a559; border-color: #22a559; color: #fff; }
+.setrow.done .num { opacity: .75; }
+.lastline { margin-top: 4px; }
+.restbar { position: fixed; left: 12px; right: 12px; bottom: 72px; z-index: 50; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; background: #1c2230; border: 1px solid #3a4150; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.restbar.over { background: #1f6f43; }

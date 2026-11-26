@@ -68,6 +68,43 @@ function routinePlan(gym) {
     blocks: items.map((it, i) => ({ type: 'single', label: String(i + 1), items: [it] })) };
 }
 
+function tickSet(exId, i) {
+  const it = App.plan && App.plan.items.find((x) => x.exercise && x.exercise.id === exId);
+  if (!it) return;
+  App.log[exId] = App.log[exId] || [];
+  const cur = App.log[exId][i] || {};
+  if (cur.done) { App.log[exId][i] = {}; render(); return; }          // tap again = undo
+  const gym = currentGym();
+  const tgt = SetLog.setTarget(it, SetLog.lastEntry(App.sessions, gym && gym.id, exId));
+  const optional = it.exercise.type === 'bodyweight' || it.exercise.id === 'plank';
+  const s = SetLog.commitSet(cur, tgt, optional);
+  if (!s) { toast('Enter the weight for this set first'); const inp = document.querySelector(`input[data-field="weight"][data-ex="${exId}"][data-set="${i}"]`); if (inp) inp.focus(); return; }
+  App.log[exId][i] = s;
+  render(); refreshCoverage();
+  startRest(it.restSec || 60);
+}
+
+// Rest timer: a small bar fixed to the bottom; survives re-renders.
+let _restTimer = null;
+function startRest(sec) {
+  stopRest();
+  let bar = document.getElementById('restBar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'restBar'; bar.className = 'restbar'; document.body.appendChild(bar); }
+  const end = Date.now() + sec * 1000;
+  const paint = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    bar.innerHTML = `<span>Rest <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b></span><button class="mini" id="restSkip">${left ? 'Skip' : 'Dismiss'}</button>`;
+    const b = document.getElementById('restSkip'); if (b) b.onclick = stopRest;
+    if (!left) { clearInterval(_restTimer); _restTimer = null; bar.classList.add('over'); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+  };
+  bar.classList.remove('over'); paint();
+  _restTimer = setInterval(paint, 500);
+}
+function stopRest() {
+  if (_restTimer) { clearInterval(_restTimer); _restTimer = null; }
+  const bar = document.getElementById('restBar'); if (bar) bar.remove();
+}
+
 function swap(idx) {
   const it = App.plan && App.plan.items[idx];
   if (!it || !it.options || it.options.length < 2) return;
@@ -91,7 +128,7 @@ function finishWorkout() {
       sets = [{ minutes: (logged[0] && logged[0].minutes) != null ? logged[0].minutes : null }];
     } else {
       sets = [];
-      for (let i = 0; i < it.sets; i++) { const l = logged[i] || {}; sets.push({ weight: l.weight != null ? l.weight : null, reps: l.reps != null ? l.reps : null }); }
+      sets = SetLog.sessionSets(logged, it.sets);
     }
     entries.push({ exerciseId: id, name: it.exercise.name, pattern: it.pattern, sets });
   });
@@ -102,6 +139,7 @@ function finishWorkout() {
     App.profile.cycleIndex = (App.profile.cycleIndex || 0) + 1;
     saveProfile();
     App.log = {};
+    stopRest();
     generatePlan();
     render();
     toast('Workout saved — nice work! 💪');
@@ -157,12 +195,17 @@ function renderItem(it) {
     logUI = `<div class="setrow"><span class="setlabel">Time</span><input class="num" type="number" inputmode="numeric" placeholder="min" data-field="minutes" data-ex="${ex.id}" data-set="0" value="${v}"><span class="muted small">min · moderate–hard intervals</span></div>`;
   } else {
     let rows = '';
+    const last = SetLog.lastEntry(App.sessions, (currentGym() || {}).id, ex.id);
+    const tgt = SetLog.setTarget(it, last);
+    const repPh = it.repLow === it.repHigh ? it.repLow : it.repLow + '–' + it.repHigh;
     for (let i = 0; i < it.sets; i++) {
       const l = (App.log[ex.id] && App.log[ex.id][i]) || {};
-      rows += `<div class="setrow"><span class="setlabel">Set ${i + 1}</span>`
-        + `<input class="num" type="number" inputmode="decimal" placeholder="${it.target && it.target.weight != null ? it.target.weight : 'kg'}" data-field="weight" data-ex="${ex.id}" data-set="${i}" value="${l.weight != null ? l.weight : ''}">`
-        + `<input class="num" type="number" inputmode="numeric" placeholder="${it.repLow === it.repHigh ? it.repLow : it.repLow + '–' + it.repHigh}" data-field="reps" data-ex="${ex.id}" data-set="${i}" value="${l.reps != null ? l.reps : ''}"></div>`;
+      rows += `<div class="setrow ${l.done ? 'done' : ''}"><span class="setlabel">Set ${i + 1}</span>`
+        + `<input class="num" type="number" inputmode="decimal" placeholder="${tgt.weight != null ? tgt.weight : 'kg'}" data-field="weight" data-ex="${ex.id}" data-set="${i}" value="${l.weight != null ? l.weight : ''}">`
+        + `<input class="num" type="number" inputmode="numeric" placeholder="${tgt.reps != null ? tgt.reps : repPh}" data-field="reps" data-ex="${ex.id}" data-set="${i}" value="${l.reps != null ? l.reps : ''}">`
+        + `<button class="tick ${l.done ? 'on' : ''}" data-action="tick" data-ex="${ex.id}" data-set="${i}" aria-label="${l.done ? 'Undo set ' : 'Complete set '}${i + 1}">✓</button></div>`;
     }
+    if (last) rows += `<div class="muted small lastline">Last time: ${last.weight} kg${last.reps != null ? ' × ' + last.reps : ''}</div>`;
     logUI = rows;
   }
   return `<div class="card ex">
@@ -613,6 +656,7 @@ const handlers = {
   'add-custom': (t) => addCustom(t.dataset.gym),
   'swap': (t) => swap(parseInt(t.dataset.idx, 10)),
   'ex-sheet': (t) => openSheet(t.dataset.ex),
+  'tick': (t) => tickSet(t.dataset.ex, parseInt(t.dataset.set, 10)),
   'finish': finishWorkout,
   'export': exportData,
   'go-profile': () => { App.view = 'profile'; render(); },
