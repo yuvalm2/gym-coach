@@ -149,7 +149,7 @@ function renderItem(it) {
   return `<div class="card ex">
     <div class="ex-top">
       <button class="ex-art" data-action="ex-sheet" data-ex="${ex.id}" aria-label="Details for ${esc(ex.name)}">${Art.machineArt(ex)}</button>
-      <div class="ex-main"><div class="ex-name">${esc(ex.name)} ${newBadge}</div>
+      <div class="ex-main"><div class="ex-name">${esc(ex.name)} ${newBadge}${stationBadge(ex.id)}</div>
       <div class="ex-sub">${muscleTags(ex.primary)}${ex.secondary && ex.secondary.length ? `<span class="muted"> · </span>${muscleTags(ex.secondary, true)}` : ''}</div></div>
       <div class="ex-actions"><button class="mini" data-action="ex-sheet" data-ex="${ex.id}">ⓘ&nbsp;Guide</button><span class="type-badge">${esc(ex.type)}</span>${swapBtn}</div>
     </div>${cues}<div class="sets">${logUI}</div></div>`;
@@ -337,7 +337,7 @@ function renderGymEditor(g) {
       const on = avail.has(e.id), fav = favs.has(e.id), av = avoids.has(e.id);
       return `<div class="mrow">
         <label class="chk"><input type="checkbox" data-change="avail" data-id="${e.id}" ${on ? 'checked' : ''}> <span class="mart">${Art.machineArt(e)}</span> <span>${esc(e.name)}</span></label>
-        <div class="mrow-actions"><button class="tag" data-action="ex-sheet" data-ex="${e.id}" title="details">ⓘ</button>${on ? `<button class="tag ${fav ? 'on' : ''}" data-action="fav" data-id="${e.id}" title="favourite">★</button><button class="tag ${av ? 'on danger' : ''}" data-action="avoid" data-id="${e.id}" title="never suggest">🚫</button>` : ''}</div>
+        <div class="mrow-actions">${on ? `<input class="mnum" data-change="mnum" data-id="${e.id}" placeholder="#" inputmode="numeric" maxlength="6" aria-label="Station number for ${esc(e.name)}" value="${esc((g.machineNumbers || {})[e.id] || '')}">` : ''}<button class="tag" data-action="ex-sheet" data-ex="${e.id}" title="details">ⓘ</button>${on ? `<button class="tag ${fav ? 'on' : ''}" data-action="fav" data-id="${e.id}" title="favourite">★</button><button class="tag ${av ? 'on danger' : ''}" data-action="avoid" data-id="${e.id}" title="never suggest">🚫</button>` : ''}</div>
       </div>`;
     }).join('');
   });
@@ -518,11 +518,22 @@ function deleteGym(id) {
   if (App.editingGymId === id) App.editingGymId = null;
   App.plan = null; render();
 }
+function stationBadge(id) {
+  const g = currentGym(); const n = g && g.machineNumbers && g.machineNumbers[id];
+  return n ? ` <span class="badge station" title="Station number">#${esc(n)}</span>` : '';
+}
 function toggleAvail(id, checked) {
   const g = gymById(App.editingGymId); if (!g) return;
   const set = new Set(g.machineIds || []);
   if (checked) set.add(id); else set.delete(id);
   g.machineIds = Array.from(set); saveGym(g); App.plan = null; render();
+}
+function setMachineNumber(id, value) {
+  const g = gymById(App.editingGymId); if (!g) return;
+  const m = Object.assign({}, g.machineNumbers || {});
+  const v = String(value || '').trim();
+  if (v) m[id] = v; else delete m[id];
+  g.machineNumbers = m; saveGym(g);
 }
 function toggleSet(field, id) {
   const arr = App.profile[field] || [];
@@ -622,6 +633,7 @@ function onChange(e) {
   const ds = e.target.dataset;
   if (ds.change === 'today-gym') { App.currentGymId = e.target.value; DB.setMeta('currentGymId', App.currentGymId); App.log = {}; App.plan = null; generatePlan(); render(); }
   else if (ds.change === 'avail') toggleAvail(ds.id, e.target.checked);
+  else if (ds.change === 'mnum') setMachineNumber(ds.id, e.target.value);
   else if (ds.change === 'profile') { setProfileField(ds.field, e.target); render(); }
   else if (ds.change === 'draft') { if (App.photoDraft && App.photoDraft.result) App.photoDraft.result[ds.field] = e.target.value; }
 }
@@ -687,9 +699,13 @@ function onSyncStatus() {
   if (App.view === 'profile') safeRender();
 }
 // Remote changes landed in IndexedDB: refresh state WITHOUT touching the in-progress plan/log.
+async function seedGyms() {
+  for (const g of Seeds.applySeeds(App.gyms)) await saveGym(g);
+}
 async function reloadFromSync() {
   App.profile = Object.assign({}, DEFAULT_PROFILE, await DB.getMeta('profile', {}));
   App.gyms = await DB.getAll('gyms');
+  await seedGyms();
   App.sessions = await DB.getAll('sessions');
   App.customExercises = await DB.getAll('exercises');
   if (!gymById(App.currentGymId)) { App.currentGymId = App.gyms[0] ? App.gyms[0].id : null; App.plan = null; App.log = {}; }
@@ -713,6 +729,7 @@ function render() {
 async function init() {
   App.profile = Object.assign({}, DEFAULT_PROFILE, await DB.getMeta('profile', {}));
   App.gyms = await DB.getAll('gyms');
+  await seedGyms();
   App.sessions = await DB.getAll('sessions');
   App.customExercises = await DB.getAll('exercises');
   App.currentGymId = await DB.getMeta('currentGymId', null);

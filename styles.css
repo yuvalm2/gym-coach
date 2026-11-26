@@ -228,3 +228,6 @@ body.modal-open { overflow: hidden; }
 .spill.wait { background: #3a2f12; color: #f2c46b; }
 .spill.err { background: rgba(239,68,68,.16); color: #fca5a5; }
 .err-t { color: #fca5a5; }
+
+.mnum { width: 3.4em; padding: 3px 6px; text-align: center; }
+.badge.station { background: var(--accent, #3b82f6); color: #fff; }

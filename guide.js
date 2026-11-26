@@ -124,6 +124,21 @@ const Guide = (() => {
       efficient: 'Keep the bar path vertical and finish with the bar over your mid-foot; a tight core turns your whole body into a stable base.',
       safe: 'Don’t lean back and arch your lower back to press — if you can’t keep a braced, near-vertical torso, the weight is too heavy.'
     },
+    'sled-leg-press': {
+      use: 'Sit back with your whole back and hips on the pad, feet mid-platform shoulder-width, release the safeties, lower until your knees reach about 90°, then press up.',
+      efficient: 'Lower for 2–3 seconds and stop just short of lockout so the quads stay loaded. Load plates evenly on both sides and add a little weight once you clear the top of your rep range.',
+      safe: 'Never let your hips tuck under at the bottom, keep knees over toes, and always re-set the safety stops before you step out.'
+    },
+    'preacher-curl': {
+      use: 'Set the seat so your armpits rest on top of the pad, grip the bar shoulder-width, and curl up until your forearms are vertical, then lower slowly.',
+      efficient: 'Keep your upper arms glued to the pad and take 2–3 seconds to lower; a lighter weight with a full range beats heavy half reps.',
+      safe: 'Don’t drop the bar into a fully locked-out bottom or bounce out of it — stop just short of straight to protect the elbow tendons.'
+    },
+    'incline-bench-press': {
+      use: 'Set the bench to a low incline, plant your feet, pinch your shoulder blades together, and lower the weight to your upper chest, then press up and slightly back.',
+      efficient: 'Keep the shoulder blades pinched and the elbows around 45°; use a controlled 2-second lowering and keep the incline modest so the chest, not the shoulders, does the work.',
+      safe: 'Use safety pins or a spotter, avoid flaring your elbows, and don’t bounce the bar off your chest.'
+    },
     'bench-press': {
       use: 'Lie back with eyes under the bar, grip a little wider than shoulders, unrack, and lower the bar to your mid-chest with elbows tucked to about 45°, then press up.',
       efficient: 'Keep your shoulder blades pinched and feet planted for a stable base; touch the chest lightly and drive up without bouncing.',

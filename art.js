@@ -45,7 +45,7 @@ const Art = (() => {
   // exercise id -> art key (only where a machine deserves its own glyph)
   const ID_ART = {
     'leg-press': 'leg-press', 'leg-extension': 'leg-extension',
-    'hack-squat': 'squat', 'smith-squat': 'squat', 'goblet-squat': 'dumbbell',
+    'hack-squat': 'squat', 'sled-leg-press': 'leg-press', 'preacher-curl': 'cable', 'incline-bench-press': 'barbell', 'smith-squat': 'squat', 'goblet-squat': 'dumbbell',
     'seated-leg-curl': 'leg-curl', 'lying-leg-curl': 'leg-curl',
     'hip-thrust': 'hip-thrust', 'hip-abduction': 'hip-abduction',
     'glute-kickback': 'cable', 'back-extension': 'back-extension', 'rdl': 'barbell',
